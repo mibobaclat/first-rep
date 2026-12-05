@@ -171,27 +171,6 @@ public:
 };
 
 int main() {
-    ShopConfig::getInstance().setTaxRate(0.10);
-    std::cout << "Tax rate: " << (ShopConfig::getInstance().getTaxRate() * 100) << "%\n\n";
-
-    EspressoCreator espressoCreator;
-    MatchaCreator matchaCreator;
-    auto d1 = espressoCreator.createDrink();
-    auto d2 = matchaCreator.createDrink();
-    std::cout << "Drinks: " << d1->name() << " (" << d1->price() << "), "
-              << d2->name() << " (" << d2->price() << ")\n\n";
-
-    std::unique_ptr<SeasonalComboFactory> combo = std::make_unique<WinterComboFactory>();
-    std::cout << "Winter combo: " << combo->createDrink()->serve()
-              << " + " << combo->createDessert()->serve() << "\n\n";
-
-    Order order = OrderBuilder("Anna")
-                      .addItem(d2->name())
-                      .addItem("Croissant")
-                      .setTakeAway(true)
-                      .addNote("No sugar")
-                      .build();
-    order.print();
 
     return 0;
 }
