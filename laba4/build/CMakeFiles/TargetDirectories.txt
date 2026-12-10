@@ -1,0 +1,3 @@
+/home/macry/first-rep/laba4/build/CMakeFiles/behavioral_patterns.dir
+/home/macry/first-rep/laba4/build/CMakeFiles/edit_cache.dir
+/home/macry/first-rep/laba4/build/CMakeFiles/rebuild_cache.dir
