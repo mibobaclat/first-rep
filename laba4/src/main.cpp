@@ -3,192 +3,171 @@
 #include <string>
 #include <vector>
 
-struct OrderItem {
-    std::string title;
-    double price = 0.0;
-    int quantity = 1;
-    bool inStock = true;
+struct BorderCrossing {
+    std::string route;
+    double fee = 0.0;
+    int migrants = 1;
+    bool documentsForged = false;
 };
 
-struct ShopOrder {
-    std::string id;
-    double subtotal = 0.0;
-    bool paymentAuthorized = false;
-    std::vector<OrderItem> items;
+struct SmugglingCase {
+    std::string caseId;
+    double totalCost = 0.0;
+    bool routeCleared = false;
+    std::vector<BorderCrossing> crossings;
 };
 
 // Strategy
-class ShippingStrategy {
+class CrossingFeeStrategy {
 public:
-    virtual ~ShippingStrategy() = default;
+    virtual ~CrossingFeeStrategy() = default;
     virtual std::string name() const = 0;
-    virtual double calculate(double subtotal) const = 0;
+    virtual double calculate(double baseCost) const = 0;
 };
 
-class StandardShipping : public ShippingStrategy {
+class LandRouteStrategy : public CrossingFeeStrategy {
 public:
-    std::string name() const override { return "Standard"; }
-    double calculate(double subtotal) const override {
-        return subtotal >= 50.0 ? 0.0 : 5.0;
-    }
-};
-
-class ExpressShipping : public ShippingStrategy {
-public:
-    std::string name() const override { return "Express"; }
-    double calculate(double subtotal) const override {
-        return 12.0 + subtotal * 0.05;
+    std::string name() const override { return "LandRoute"; }
+    double calculate(double baseCost) const override {
+        return baseCost >= 2000.0 ? baseCost * 0.9 : baseCost + 250.0;
     }
 };
 
-class CheckoutCalculator {
-private:
-    std::unique_ptr<ShippingStrategy> strategy;
+class SeaRouteStrategy : public CrossingFeeStrategy {
+public:
+    std::string name() const override { return "SeaRoute"; }
+    double calculate(double baseCost) const override {
+        return baseCost + 800.0;
+    }
+};
+
+class SmugglerCalculator {
+    std::unique_ptr<CrossingFeeStrategy> strategy;
 
 public:
-    explicit CheckoutCalculator(std::unique_ptr<ShippingStrategy> initial)
-        : strategy(std::move(initial)) {}
+    explicit SmugglerCalculator(std::unique_ptr<CrossingFeeStrategy> s)
+        : strategy(std::move(s)) {}
 
-    void setStrategy(std::unique_ptr<ShippingStrategy> next) {
-        strategy = std::move(next);
+    void setStrategy(std::unique_ptr<CrossingFeeStrategy> s) {
+        strategy = std::move(s);
     }
 
-    double totalWithShipping(double subtotal) const {
-        if (!strategy) {
-            return subtotal;
-        }
-        return subtotal + strategy->calculate(subtotal);
+    double totalWithFee(double baseCost) const {
+        return strategy ? strategy->calculate(baseCost) : baseCost;
     }
 
-    std::string strategyName() const {
+    std::string modeName() const {
         return strategy ? strategy->name() : "None";
     }
 };
 
 // Chain of Responsibility
-class OrderHandler {
-private:
-    std::unique_ptr<OrderHandler> next;
+class CheckpointHandler {
+    std::unique_ptr<CheckpointHandler> next;
 
 protected:
-    virtual bool process(const ShopOrder& order) const = 0;
+    virtual bool check(const SmugglingCase& c) const = 0;
 
 public:
-    virtual ~OrderHandler() = default;
+    virtual ~CheckpointHandler() = default;
 
-    OrderHandler* setNext(std::unique_ptr<OrderHandler> handler) {
-        next = std::move(handler);
+    CheckpointHandler* setNext(std::unique_ptr<CheckpointHandler> h) {
+        next = std::move(h);
         return next.get();
     }
 
-    bool handle(const ShopOrder& order) const {
-        if (!process(order)) {
-            return false;
-        }
-        if (next) {
-            return next->handle(order);
-        }
-        return true;
+    bool handle(const SmugglingCase& c) const {
+        if (!check(c)) return false;
+        return next ? next->handle(c) : true;
     }
 };
 
-class StockHandler : public OrderHandler {
+class FakeDocsHandler : public CheckpointHandler {
 protected:
-    bool process(const ShopOrder& order) const override {
-        for (const auto& item : order.items) {
-            if (!item.inStock) {
-                std::cout << "Out of stock: " << item.title << "\n";
+    bool check(const SmugglingCase& c) const override {
+        for (std::size_t i = 0; i < c.crossings.size(); ++i) {
+            if (c.crossings[i].documentsForged) {
+                std::cout << "Forged docs on route: " << c.crossings[i].route << "\n";
                 return false;
             }
         }
-        std::cout << "Stock ok\n";
+        std::cout << "Docs check passed\n";
         return true;
     }
 };
 
-class PaymentHandler : public OrderHandler {
+class PatrolZoneHandler : public CheckpointHandler {
 protected:
-    bool process(const ShopOrder& order) const override {
-        if (!order.paymentAuthorized) {
-            std::cout << "Payment not authorized\n";
+    bool check(const SmugglingCase& c) const override {
+        if (!c.routeCleared) {
+            std::cout << "Patrol zone active\n";
             return false;
         }
-        std::cout << "Payment ok\n";
+        std::cout << "Patrol zone clear\n";
         return true;
     }
 };
 
 // Iterator
-class ItemIterator {
+class CrossingIterator {
 public:
-    virtual ~ItemIterator() = default;
+    virtual ~CrossingIterator() = default;
     virtual bool hasNext() const = 0;
-    virtual const OrderItem& next() = 0;
+    virtual const BorderCrossing& next() = 0;
 };
 
-class OrderItemsCollection {
-private:
-    std::vector<OrderItem> items;
+class CrossingList {
+    std::vector<BorderCrossing> list;
 
-public:
-    void addItem(const OrderItem& item) {
-        items.push_back(item);
-    }
-
-    std::size_t size() const { return items.size(); }
-    const OrderItem& at(std::size_t idx) const { return items.at(idx); }
-
-    class VectorIterator : public ItemIterator {
-    private:
-        const OrderItemsCollection& collection;
-        std::size_t index = 0;
+    class Iter : public CrossingIterator {
+        const CrossingList& owner;
+        std::size_t pos = 0;
 
     public:
-        explicit VectorIterator(const OrderItemsCollection& col) : collection(col) {}
-
-        bool hasNext() const override {
-            return index < collection.size();
-        }
-
-        const OrderItem& next() override {
-            return collection.at(index++);
-        }
+        explicit Iter(const CrossingList& o) : owner(o) {}
+        bool hasNext() const override { return pos < owner.size(); }
+        const BorderCrossing& next() override { return owner.at(pos++); }
     };
 
-    std::unique_ptr<ItemIterator> createIterator() const {
-        return std::make_unique<VectorIterator>(*this);
+public:
+    void add(const BorderCrossing& item) { list.push_back(item); }
+    std::size_t size() const { return list.size(); }
+    const BorderCrossing& at(std::size_t i) const { return list.at(i); }
+
+    std::unique_ptr<CrossingIterator> createIterator() const {
+        return std::make_unique<Iter>(*this);
     }
 };
 
 int main() {
-    OrderItemsCollection bag;
-    bag.addItem({"Keyboard", 85.0, 1, true});
-    bag.addItem({"Cable", 15.0, 2, true});
+    CrossingList stages;
+    stages.add({"Forest-North", 1200.0, 2, false});
+    stages.add({"River-South", 900.0, 2, false});
 
-    auto it = bag.createIterator();
-    double subtotal = 0.0;
+    auto it = stages.createIterator();
+    double baseCost = 0.0;
     while (it->hasNext()) {
-        const OrderItem& item = it->next();
-        double lineTotal = item.price * item.quantity;
-        subtotal += lineTotal;
-        std::cout << item.title << " x" << item.quantity << " = " << lineTotal << "\n";
+        const BorderCrossing& st = it->next();
+        double lineSum = st.fee * st.migrants;
+        baseCost += lineSum;
+        std::cout << st.route << " x" << st.migrants << " = " << lineSum << "\n";
     }
 
-    CheckoutCalculator checkout(std::make_unique<StandardShipping>());
-    std::cout << checkout.strategyName() << ": " << checkout.totalWithShipping(subtotal) << "\n";
+    SmugglerCalculator calc(std::make_unique<LandRouteStrategy>());
+    std::cout << calc.modeName() << ": " << calc.totalWithFee(baseCost) << "\n";
 
-    checkout.setStrategy(std::make_unique<ExpressShipping>());
-    std::cout << checkout.strategyName() << ": " << checkout.totalWithShipping(subtotal) << "\n";
+    calc.setStrategy(std::make_unique<SeaRouteStrategy>());
+    std::cout << calc.modeName() << ": " << calc.totalWithFee(baseCost) << "\n";
 
-    ShopOrder order{"ORD-1", subtotal, true, {}};
-    for (std::size_t i = 0; i < bag.size(); ++i) {
-        order.items.push_back(bag.at(i));
+    SmugglingCase smugglingCase{"CASE-42", baseCost, true, {}};
+    for (std::size_t i = 0; i < stages.size(); ++i) {
+        smugglingCase.crossings.push_back(stages.at(i));
     }
 
-    auto stock = std::make_unique<StockHandler>();
-    auto payment = std::make_unique<PaymentHandler>();
-    stock->setNext(std::move(payment));
+    auto docsCheck = std::make_unique<FakeDocsHandler>();
+    auto patrolCheck = std::make_unique<PatrolZoneHandler>();
+    docsCheck->setNext(std::move(patrolCheck));
 
-    std::cout << (stock->handle(order) ? "APPROVED" : "DECLINED") << "\n";
+    std::cout << (docsCheck->handle(smugglingCase) ? "PASSED" : "INTERCEPTED") << "\n";
     return 0;
 }
