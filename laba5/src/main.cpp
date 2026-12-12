@@ -9,7 +9,6 @@ public:
     virtual void play(const std::string& file) const = 0;
 };
 
-// Adapter
 class LegacyAudioPlayer {
 public:
     void playWav(const std::string& filename) const {
@@ -17,7 +16,6 @@ public:
     }
 };
 
-// Adapter
 class AudioPlayerAdapter : public MediaPlayer {
 private:
     LegacyAudioPlayer legacyPlayer;
@@ -35,7 +33,6 @@ public:
     virtual void send(const std::string& text) const = 0;
 };
 
-// Bridge
 class EmailChannel : public MessageChannel {
 public:
     void send(const std::string& text) const override {
@@ -43,7 +40,6 @@ public:
     }
 };
 
-// Bridge
 class SmsChannel : public MessageChannel {
 public:
     void send(const std::string& text) const override {
@@ -51,7 +47,6 @@ public:
     }
 };
 
-// Bridge
 class Notification {
 protected:
     std::unique_ptr<MessageChannel> channel;
@@ -63,7 +58,7 @@ public:
     virtual void notify(const std::string& message) const = 0;
 };
 
-// Bridge
+
 class AlertNotification : public Notification {
 public:
     using Notification::Notification;
@@ -80,7 +75,6 @@ public:
     virtual std::string readChunk() = 0;
 };
 
-// Proxy
 class RealAudioStream : public AudioStream {
 private:
     std::string trackId;
@@ -102,7 +96,6 @@ public:
     }
 };
 
-// Proxy
 class CachedAudioProxy : public AudioStream {
 private:
     std::string trackId;
