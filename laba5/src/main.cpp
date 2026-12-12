@@ -3,134 +3,133 @@
 #include <string>
 
 // Adapter
-class MediaPlayer {
+class PaymentTerminal {
 public:
-    virtual ~MediaPlayer() = default;
-    virtual void play(const std::string& file) const = 0;
+    virtual ~PaymentTerminal() = default;
+    virtual void charge(double amount) const = 0;
 };
 
-class LegacyAudioPlayer {
+class LegacyTapPos {
 public:
-    void playWav(const std::string& filename) const {
-        std::cout << "Playing WAV via legacy engine: " << filename << "\n";
+    void runContactless(int cents) const {
+        std::cout << "Legacy POS charged " << cents << " cents\n";
     }
 };
 
-class AudioPlayerAdapter : public MediaPlayer {
+class TapPosAdapter : public PaymentTerminal {
 private:
-    LegacyAudioPlayer legacyPlayer;
+    LegacyTapPos legacyPos;
 
 public:
-    void play(const std::string& file) const override {
-        legacyPlayer.playWav(file);
+    void charge(double amount) const override {
+        legacyPos.runContactless(static_cast<int>(amount * 100));
     }
 };
 
 // Bridge
-class MessageChannel {
+class DispatchChannel {
 public:
-    virtual ~MessageChannel() = default;
+    virtual ~DispatchChannel() = default;
     virtual void send(const std::string& text) const = 0;
 };
 
-class EmailChannel : public MessageChannel {
+class TelegramChannel : public DispatchChannel {
 public:
     void send(const std::string& text) const override {
-        std::cout << "[Email] " << text << "\n";
+        std::cout << "[Telegram] " << text << "\n";
     }
 };
 
-class SmsChannel : public MessageChannel {
+class CounterScreenChannel : public DispatchChannel {
 public:
     void send(const std::string& text) const override {
-        std::cout << "[SMS] " << text << "\n";
+        std::cout << "[CounterScreen] " << text << "\n";
     }
 };
 
-class Notification {
+class TaproomNotice {
 protected:
-    std::unique_ptr<MessageChannel> channel;
+    std::unique_ptr<DispatchChannel> channel;
 
 public:
-    explicit Notification(std::unique_ptr<MessageChannel> ch)
+    explicit TaproomNotice(std::unique_ptr<DispatchChannel> ch)
         : channel(std::move(ch)) {}
-    virtual ~Notification() = default;
-    virtual void notify(const std::string& message) const = 0;
+    virtual ~TaproomNotice() = default;
+    virtual void publish(const std::string& info) const = 0;
 };
 
-
-class AlertNotification : public Notification {
+class KegAlertNotice : public TaproomNotice {
 public:
-    using Notification::Notification;
+    using TaproomNotice::TaproomNotice;
 
-    void notify(const std::string& message) const override {
-        channel->send("ALERT: " + message);
+    void publish(const std::string& info) const override {
+        channel->send("KEG ALERT: " + info);
     }
 };
 
 // Proxy
-class AudioStream {
+class KegStockSource {
 public:
-    virtual ~AudioStream() = default;
-    virtual std::string readChunk() = 0;
+    virtual ~KegStockSource() = default;
+    virtual std::string fetchKegInfo() = 0;
 };
 
-class RealAudioStream : public AudioStream {
+class WarehouseKegSource : public KegStockSource {
 private:
-    std::string trackId;
-    bool loaded = false;
+    std::string kegCode;
+    bool synced = false;
 
-    void loadFromRemote() {
-        std::cout << "Loading remote stream for " << trackId << "...\n";
-        loaded = true;
+    void syncFromWarehouse() {
+        std::cout << "Syncing keg data from warehouse for " << kegCode << "...\n";
+        synced = true;
     }
 
 public:
-    explicit RealAudioStream(const std::string& id) : trackId(id) {}
+    explicit WarehouseKegSource(const std::string& code) : kegCode(code) {}
 
-    std::string readChunk() override {
-        if (!loaded) {
-            loadFromRemote();
+    std::string fetchKegInfo() override {
+        if (!synced) {
+            syncFromWarehouse();
         }
-        return "PCM_DATA[" + trackId + "]";
+        return "KEG_INFO[" + kegCode + ": IPA 30L]";
     }
 };
 
-class CachedAudioProxy : public AudioStream {
+class CachedKegProxy : public KegStockSource {
 private:
-    std::string trackId;
-    std::unique_ptr<RealAudioStream> realStream;
-    std::string cachedChunk;
+    std::string kegCode;
+    std::unique_ptr<WarehouseKegSource> realSource;
+    std::string cachedInfo;
 
 public:
-    explicit CachedAudioProxy(const std::string& id) : trackId(id) {}
+    explicit CachedKegProxy(const std::string& code) : kegCode(code) {}
 
-    std::string readChunk() override {
-        if (cachedChunk.empty()) {
-            if (!realStream) {
-                realStream = std::make_unique<RealAudioStream>(trackId);
+    std::string fetchKegInfo() override {
+        if (cachedInfo.empty()) {
+            if (!realSource) {
+                realSource = std::make_unique<WarehouseKegSource>(kegCode);
             }
-            cachedChunk = realStream->readChunk();
+            cachedInfo = realSource->fetchKegInfo();
         } else {
-            std::cout << "Serving cached chunk for " << trackId << "\n";
+            std::cout << "Serving cached keg info for " << kegCode << "\n";
         }
-        return cachedChunk;
+        return cachedInfo;
     }
 };
 
 int main() {
-    std::unique_ptr<MediaPlayer> player = std::make_unique<AudioPlayerAdapter>();
-    player->play("track01.wav");
+    std::unique_ptr<PaymentTerminal> terminal = std::make_unique<TapPosAdapter>();
+    terminal->charge(14.50);
 
-    AlertNotification emailAlert(std::make_unique<EmailChannel>());
-    emailAlert.notify("Disk space low");
+    KegAlertNotice tgAlert(std::make_unique<TelegramChannel>());
+    tgAlert.publish("Stout keg #3 almost empty");
 
-    AlertNotification smsAlert(std::make_unique<SmsChannel>());
-    smsAlert.notify("Server restarted");
+    KegAlertNotice screenAlert(std::make_unique<CounterScreenChannel>());
+    screenAlert.publish("Fresh lager tapped");
 
-    CachedAudioProxy stream("ALBUM_42_TRACK_1");
-    std::cout << stream.readChunk() << "\n";
-    std::cout << stream.readChunk() << "\n";
+    CachedKegProxy keg("KEG-IPA-07");
+    std::cout << keg.fetchKegInfo() << "\n";
+    std::cout << keg.fetchKegInfo() << "\n";
 
     return 0;
 }
