@@ -25,7 +25,6 @@ public:
     virtual double calculate(double subtotal) const = 0;
 };
 
-// Strategy
 class StandardShipping : public ShippingStrategy {
 public:
     std::string name() const override { return "Standard"; }
@@ -34,7 +33,6 @@ public:
     }
 };
 
-// Strategy
 class ExpressShipping : public ShippingStrategy {
 public:
     std::string name() const override { return "Express"; }
@@ -43,7 +41,6 @@ public:
     }
 };
 
-// Strategy
 class CheckoutCalculator {
 private:
     std::unique_ptr<ShippingStrategy> strategy;
@@ -95,7 +92,6 @@ public:
     }
 };
 
-// Chain of Responsibility
 class StockHandler : public OrderHandler {
 protected:
     bool process(const ShopOrder& order) const override {
@@ -110,7 +106,6 @@ protected:
     }
 };
 
-// Chain of Responsibility
 class PaymentHandler : public OrderHandler {
 protected:
     bool process(const ShopOrder& order) const override {
@@ -131,7 +126,6 @@ public:
     virtual const OrderItem& next() = 0;
 };
 
-// Iterator
 class OrderItemsCollection {
 private:
     std::vector<OrderItem> items;
