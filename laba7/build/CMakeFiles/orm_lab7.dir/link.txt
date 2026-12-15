@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/orm_lab7.dir/link.d CMakeFiles/orm_lab7.dir/src/main.cpp.o -o orm_lab7

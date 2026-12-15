@@ -1,0 +1,19 @@
+Start testing: Dec 15 15:40 MSK
+----------------------------------------------------------
+1/1 Testing: OrmLab7Tests
+1/1 Test: OrmLab7Tests
+Command: "/home/macry/first-rep/laba7/build/orm_lab7"
+Directory: /home/macry/first-rep/laba7/build
+"OrmLab7Tests" start time: Dec 15 15:40 MSK
+Output:
+----------------------------------------------------------
+ORM CRUD checks passed (Books remaining: Effective C++)
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"OrmLab7Tests" end time: Dec 15 15:40 MSK
+"OrmLab7Tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 15 15:40 MSK

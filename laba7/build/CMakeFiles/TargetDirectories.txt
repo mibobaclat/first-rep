@@ -1,0 +1,4 @@
+/home/macry/first-rep/laba7/build/CMakeFiles/orm_lab7.dir
+/home/macry/first-rep/laba7/build/CMakeFiles/test.dir
+/home/macry/first-rep/laba7/build/CMakeFiles/edit_cache.dir
+/home/macry/first-rep/laba7/build/CMakeFiles/rebuild_cache.dir
