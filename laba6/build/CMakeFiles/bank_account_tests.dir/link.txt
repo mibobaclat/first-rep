@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/bank_account_tests.dir/link.d CMakeFiles/bank_account_tests.dir/src/main.cpp.o -o bank_account_tests

@@ -1,0 +1,19 @@
+Start testing: Dec 15 15:33 MSK
+----------------------------------------------------------
+1/1 Testing: BankAccountUnitTests
+1/1 Test: BankAccountUnitTests
+Command: "/home/macry/first-rep/laba6/build/bank_account_tests"
+Directory: /home/macry/first-rep/laba6/build
+"BankAccountUnitTests" start time: Dec 15 15:33 MSK
+Output:
+----------------------------------------------------------
+OK
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"BankAccountUnitTests" end time: Dec 15 15:33 MSK
+"BankAccountUnitTests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 15 15:33 MSK
