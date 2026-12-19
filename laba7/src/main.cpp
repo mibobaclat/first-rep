@@ -1,111 +1,88 @@
+#include "Database.h"
+#include "Models.h"
+
 #include <cassert>
+#include <cstdio>
+#include <iomanip>
 #include <iostream>
-#include <stdexcept>
-#include <string>
 #include <vector>
 
-struct Category {
-    int id;
-    std::string name;
-};
+using namespace sqlite_orm;
 
-struct Product {
-    int id;
-    std::string name;
-    double price;
-    int category_id;
-};
+int createCategory(Storage& storage, const std::string& name) {
+    Category category{0, name};
+    return storage.insert(category);
+}
 
-class StoreOrm {
-    std::vector<Category> categories_;
-    std::vector<Product> products_;
-    int next_cat_id_ = 1;
-    int next_prod_id_ = 1;
+int createProduct(Storage& storage, const std::string& name, double price, int categoryId) {
+    Product product{0, name, price, categoryId};
+    return storage.insert(product);
+}
 
-    bool categoryExists(int id) const {
-        for (const auto& cat : categories_) {
-            if (cat.id == id) return true;
+std::vector<Product> getProductsByCategory(Storage& storage, int categoryId) {
+    return storage.get_all<Product>(where(c(&Product::categoryId) == categoryId));
+}
+
+void updateProductCategory(Storage& storage, int productId, int newCategoryId) {
+    Product product = storage.get<Product>(productId);
+    product.categoryId = newCategoryId;
+    storage.update(product);
+}
+
+void deleteCategory(Storage& storage, int categoryId) {
+    storage.remove<Category>(categoryId);
+}
+
+void printAll(Storage& storage) {
+    for (const auto& category : storage.get_all<Category>()) {
+        std::cout << category.name << " (id = " << category.id << "):\n";
+        auto products = getProductsByCategory(storage, category.id);
+        if (products.empty()) {
+            std::cout << "    no products\n";
         }
-        return false;
-    }
-
-public:
-    int addCategory(const std::string& name) {
-        int id = next_cat_id_++;
-        categories_.push_back({id, name});
-        return id;
-    }
-
-    int addProduct(const std::string& name, double price, int category_id) {
-        if (!categoryExists(category_id)) {
-            throw std::invalid_argument("No category");
-        }
-        int id = next_prod_id_++;
-        products_.push_back({id, name, price, category_id});
-        return id;
-    }
-
-    std::vector<Product> productsByCategory(int category_id) const {
-        std::vector<Product> res;
-        for (const auto& prod : products_) {
-            if (prod.category_id == category_id) {
-                res.push_back(prod);
-            }
-        }
-        return res;
-    }
-
-    void setProductCategory(int product_id, int new_category_id) {
-        if (!categoryExists(new_category_id)) {
-            throw std::invalid_argument("No category");
-        }
-        for (auto& prod : products_) {
-            if (prod.id == product_id) {
-                prod.category_id = new_category_id;
-                return;
-            }
-        }
-        throw std::runtime_error("No product");
-    }
-
-    void deleteCategory(int category_id) {
-        for (std::size_t idx = 0; idx < products_.size();) {
-            if (products_[idx].category_id == category_id) {
-                products_.erase(products_.begin() + static_cast<long>(idx));
-            } else {
-                ++idx;
-            }
-        }
-        for (std::size_t idx = 0; idx < categories_.size(); ++idx) {
-            if (categories_[idx].id == category_id) {
-                categories_.erase(categories_.begin() + static_cast<long>(idx));
-                return;
-            }
+        for (const auto& product : products) {
+            std::cout << "    " << product.id << ". " << product.name
+                      << " - " << product.price << "\n";
         }
     }
-};
+    std::cout << "Total products: " << storage.count<Product>() << "\n\n";
+}
 
 int main() {
-    StoreOrm db;
-    int books_id = db.addCategory("Books");
-    int tech_id = db.addCategory("Tech");
+    std::remove("shop.db");
+    auto storage = initStorage("shop.db");
+    storage.sync_schema();
+    storage.pragma.foreign_keys(true);
 
-    int guide_id = db.addProduct("C++ Guide", 40.0, books_id);
-    int orm_id = db.addProduct("ORM Basics", 50.0, books_id);
-    db.addProduct("Mouse", 25.0, tech_id);
+    std::cout << std::fixed << std::setprecision(2);
 
-    assert(db.productsByCategory(books_id).size() == 2);
-    assert(db.productsByCategory(tech_id).size() == 1);
+    int ph = createCategory(storage, "Phones");
+    int lap = createCategory(storage, "Laptops");
 
-    db.setProductCategory(orm_id, tech_id);
-    assert(db.productsByCategory(books_id).size() == 1);
-    assert(db.productsByCategory(tech_id).size() == 2);
+    createProduct(storage, "Samsung Galaxy A55", 420.00, ph);
+    createProduct(storage, "Xiaomi Redmi Note 13", 250.00, ph);
+    int macbook = createProduct(storage, "MacBook Air M2", 1100.00, ph);
+    createProduct(storage, "Lenovo IdeaPad 3", 650.00, lap);
 
-    db.deleteCategory(tech_id);
-    assert(db.productsByCategory(tech_id).empty());
-    assert(db.productsByCategory(books_id).size() == 1);
-    assert(db.productsByCategory(books_id)[0].id == guide_id);
+    assert(getProductsByCategory(storage, ph).size() == 3);
+    assert(getProductsByCategory(storage, lap).size() == 1);
 
-    std::cout << "OK\n";
+    std::cout << "--- Create ---\n";
+    printAll(storage);
+
+    updateProductCategory(storage, macbook, lap);
+    assert(getProductsByCategory(storage, ph).size() == 2);
+    assert(getProductsByCategory(storage, lap).size() == 2);
+
+    std::cout << "--- Update: MacBook moved to Laptops ---\n";
+    printAll(storage);
+
+    deleteCategory(storage, ph);
+    assert(getProductsByCategory(storage, ph).empty());
+    assert(storage.count<Product>() == 2);
+
+    std::cout << "--- Delete: category Phones ---\n";
+    printAll(storage);
+
     return 0;
 }
